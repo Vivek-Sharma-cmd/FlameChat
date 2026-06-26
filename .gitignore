@@ -1,0 +1,18 @@
+# Dependency directories
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Next.js build output
+client/.next/
+client/out/
+
+# Environment files (secrets)
+.env
+.env.local
+client/.env.local
+server/.env
+
+# OS files
+.DS_Store
+Thumbs.db
