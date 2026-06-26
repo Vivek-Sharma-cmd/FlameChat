@@ -3,14 +3,17 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import io from 'socket.io-client';
-import { MessageSquare, Video, Tag, X, Users, Globe, Flame } from 'lucide-react';
+import { MessageSquare, Video, Flame, X } from 'lucide-react';
 
 export default function Home() {
   const router = useRouter();
   const [mode, setMode] = useState('text'); // 'text' | 'video'
+  const [gender, setGender] = useState('male'); // 'male' | 'female'
+  const [ageGroup, setAgeGroup] = useState('18-23'); // '18-23' | '23+'
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState([]);
   const [stats, setStats] = useState({ totalOnline: 0, inQueue: 0, inChat: 0 });
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Connect to socket just to get real-time stats
   useEffect(() => {
@@ -35,7 +38,7 @@ export default function Home() {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       const cleanTag = tagInput.trim().replace(/,/g, '');
-      if (cleanTag && !tags.includes(cleanTag) && tags.length < 5) {
+      if (cleanTag && !tags.includes(cleanTag) && tags.length < 3) {
         setTags([...tags, cleanTag]);
         setTagInput('');
       }
@@ -47,132 +50,190 @@ export default function Home() {
   };
 
   const handleStart = () => {
-    // Navigate to /chat with query params
     const tagsParam = tags.length > 0 ? `&tags=${encodeURIComponent(tags.join(','))}` : '';
-    router.push(`/chat?mode=${mode}${tagsParam}`);
+    router.push(`/chat?mode=${mode}&gender=${gender}&ageGroup=${ageGroup}${tagsParam}`);
   };
 
   return (
-    <div className="landing-content">
-      {/* Brand Header */}
-      <header style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '2rem' }}>
-        <Flame size={32} color="#ec4899" fill="#ec4899" />
-        <span style={{ fontFamily: 'var(--font-heading)', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
-          Flame<span className="gradient-text">Chat</span>
-        </span>
+    <div className="landing-content" style={{ minHeight: '100vh', justifyContent: 'center', padding: '1rem', position: 'relative' }}>
+      
+      {/* Brand Header top row */}
+      <header className="brand-top-header">
+        <button className="menu-hamburger-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+          </svg>
+        </button>
+        <div className="brand-header-center">
+          <h1 className="brand-title-text">Flame Chat</h1>
+          <span className="brand-subtitle-link">www.flamechat.online</span>
+        </div>
+        <div className="language-selector-wrapper">
+          <span className="flag-emoji-btn">🇬🇧</span>
+          <span className="lang-text-btn">Find</span>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
       </header>
 
-      {/* Hero Header */}
-      <h1 className="hero-title">
-        Meet Strangers <br />
-        <span className="gradient-text">Anonymously & Instantly</span>
-      </h1>
-      <p className="hero-subtitle">
-        Talk to random people around the world via text or video. 
-        No signup required. Completely private peer-to-peer media sharing.
-      </p>
-
-      {/* Online Stats Banner */}
-      <div className="glass-panel" style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        width: '100%',
-        maxWidth: '500px',
-        padding: '0.85rem 1.5rem',
-        marginBottom: '2.5rem',
-        fontSize: '0.9rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Users size={18} className="gradient-text" />
-          <span><strong>{stats.totalOnline}</strong> online</span>
-        </div>
-        <div style={{ width: '1px', height: '20px', background: 'var(--border-glass)' }}></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Flame size={18} color="#ec4899" />
-          <span><strong>{stats.inChat}</strong> chatting</span>
-        </div>
-        <div style={{ width: '1px', height: '20px', background: 'var(--border-glass)' }}></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Globe size={18} color="#10b981" />
-          <span><strong>{stats.inQueue}</strong> in queue</span>
+      {/* Glowing Speech Bubble Logo */}
+      <div className="logo-glow-wrapper">
+        <div className="logo-glow-circle">
+          <MessageSquare size={38} color="white" fill="white" style={{ opacity: 0.95 }} />
         </div>
       </div>
 
-      {/* Mode Grid */}
-      <div className="mode-grid">
-        <div 
-          className={`glass-panel mode-card ${mode === 'text' ? 'active' : ''}`}
+      {/* Main Brand Title & Subtitle */}
+      <h2 className="landing-brand-title">Flamechat</h2>
+      <span className="landing-brand-subtitle">FREE & ANONYMOUS</span>
+
+      {/* Online Badge Pill */}
+      <div className="online-badge-pill">
+        <span className="online-badge-dot"></span>
+        <span>{stats.totalOnline.toLocaleString()}+ online now</span>
+      </div>
+
+      {/* Capsule toggle tabs for Text/Video selection */}
+      <div className="landing-capsule-toggle">
+        <button 
+          className={`capsule-toggle-btn ${mode === 'text' ? 'active' : ''}`}
           onClick={() => setMode('text')}
         >
-          <div className="icon-wrapper">
-            <MessageSquare size={32} color={mode === 'text' ? 'var(--color-primary)' : '#9ca3af'} />
-          </div>
-          <h3 className="mode-title">Text Chat</h3>
-          <p className="mode-desc">Connect with someone instantly for text messaging and media sharing.</p>
-        </div>
-
-        <div 
-          className={`glass-panel mode-card ${mode === 'video' ? 'active' : ''}`}
+          <MessageSquare size={16} />
+          <span>Text</span>
+        </button>
+        <button 
+          className={`capsule-toggle-btn ${mode === 'video' ? 'active' : ''}`}
           onClick={() => setMode('video')}
         >
-          <div className="icon-wrapper">
-            <Video size={32} color={mode === 'video' ? 'var(--color-secondary)' : '#9ca3af'} />
-          </div>
-          <h3 className="mode-title">Video Call</h3>
-          <p className="mode-desc">Start a face-to-face video call with high definition and low latency WebRTC.</p>
-        </div>
+          <Video size={16} />
+          <span>Video</span>
+        </button>
       </div>
 
-      {/* Interest Tags */}
-      <div className="tags-container">
-        <div className="tags-label">
-          <Tag size={16} />
-          <span>Add Interest Tags (Optional - Max 5)</span>
-        </div>
-        <div className="tags-input-wrapper">
-          {tags.map((tag, index) => (
-            <span key={index} className="tag-pill">
-              {tag}
-              <button className="tag-remove" onClick={() => handleRemoveTag(index)}>
-                <X size={12} />
-              </button>
-            </span>
-          ))}
-          {tags.length < 5 && (
-            <input
-              type="text"
-              className="tags-input"
-              placeholder={tags.length === 0 ? "e.g. coding, music, gaming" : "Add more..."}
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={handleAddTag}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Launch CTA */}
-      <button 
-        className="gradient-btn" 
-        onClick={handleStart}
-        style={{
-          padding: '1rem 3rem',
-          fontSize: '1.15rem',
-          borderRadius: '50px',
-          letterSpacing: '0.02em',
-          width: '100%',
-          maxWidth: '300px'
-        }}
-      >
-        Find Match
+      {/* Main Action Start Button */}
+      <button className="landing-main-start-btn" onClick={() => setIsModalOpen(true)}>
+        Start Chatting
       </button>
 
-      {/* Disclaimer */}
-      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2rem', maxWidth: '400px', lineHeight: '1.4' }}>
-        By clicking Find Match, you agree to show respect to others. 
-        Sharing inappropriate content is strictly prohibited and will result in a ban.
-      </p>
+      {/* MODAL POPUP FOR DETAILS */}
+      {isModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
+          <div className="modal-card-wrapper" onClick={(e) => e.stopPropagation()}>
+            
+            {/* Close modal X button */}
+            <button className="modal-close-btn" onClick={() => setIsModalOpen(false)}>
+              <X size={16} />
+            </button>
+
+            {/* Modal card container */}
+            <div className="glass-panel main-welcome-card" style={{ boxShadow: 'none' }}>
+              
+              {/* Modal Card Header */}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '1rem 0 1.5rem 0', textAlign: 'center' }}>
+                <div className="welcome-avatar-icon" style={{ background: 'rgba(99, 102, 241, 0.1)', border: '1px solid rgba(99, 102, 241, 0.25)' }}>
+                  {mode === 'text' ? (
+                    <MessageSquare size={24} color="var(--color-primary)" />
+                  ) : (
+                    <Video size={24} color="var(--color-secondary)" />
+                  )}
+                </div>
+                <h2 style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '1rem', display: 'flex', gap: '6px' }}>
+                  Welcome to <span className="gradient-text">{mode === 'text' ? 'Text Chat' : 'Video Call'}</span>
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.25rem' }}>
+                  Start chatting anonymously instantly
+                </p>
+              </div>
+
+              {/* Modal Form fields */}
+              <div className="welcome-card-form">
+                
+                {/* Gender identification */}
+                <div className="form-group">
+                  <span className="form-group-label">I IDENTIFY AS</span>
+                  <div className="gender-grid">
+                    <div 
+                      className={`gender-card ${gender === 'male' ? 'active' : ''}`}
+                      onClick={() => setGender('male')}
+                    >
+                      <span className="gender-symbol male">♂</span>
+                      <span className="gender-label-text">MALE</span>
+                    </div>
+                    <div 
+                      className={`gender-card ${gender === 'female' ? 'active' : ''}`}
+                      onClick={() => setGender('female')}
+                    >
+                      <span className="gender-symbol female">♀</span>
+                      <span className="gender-label-text">FEMALE</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Age selection */}
+                <div className="form-group">
+                  <span className="form-group-label">MY AGE GROUP</span>
+                  <div className="age-grid">
+                    <div 
+                      className={`age-card ${ageGroup === '18-23' ? 'active' : ''}`}
+                      onClick={() => setAgeGroup('18-23')}
+                    >
+                      18 ~ 23
+                    </div>
+                    <div 
+                      className={`age-card ${ageGroup === '23+' ? 'active' : ''}`}
+                      onClick={() => setAgeGroup('23+')}
+                    >
+                      23+
+                    </div>
+                  </div>
+                </div>
+
+                {/* Optional tag search fields */}
+                <div className="form-group" style={{ marginBottom: '1.5rem' }}>
+                  <span className="form-group-label">MY INTERESTS (OPTIONAL - MAX 3)</span>
+                  <div className="tags-input-wrapper" style={{ padding: '0.6rem 0.85rem' }}>
+                    {tags.map((tag, index) => (
+                      <span key={index} className="tag-pill" style={{ fontSize: '0.8rem' }}>
+                        {tag}
+                        <button className="tag-remove" onClick={() => handleRemoveTag(index)}>
+                          &times;
+                        </button>
+                      </span>
+                    ))}
+                    {tags.length < 3 && (
+                      <input
+                        type="text"
+                        className="tags-input"
+                        placeholder={tags.length === 0 ? "e.g. music, gaming, movies" : "Add..."}
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyDown={handleAddTag}
+                        style={{ fontSize: '0.85rem' }}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Start matchmaking trigger */}
+              <button 
+                className="start-chatting-btn" 
+                onClick={handleStart}
+              >
+                {mode === 'text' ? 'START CHATTING' : 'START CALLING'}
+              </button>
+
+              <p className="welcome-card-footer">
+                By continuing, you agree to our Terms of Service & Privacy Policy
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

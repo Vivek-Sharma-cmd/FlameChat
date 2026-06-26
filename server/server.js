@@ -80,7 +80,7 @@ function removeFromQueue(socketId) {
 }
 
 // Matchmaking Logic
-function findMatch(socket, mode, tags = []) {
+function findMatch(socket, mode, tags = [], userDetails = {}) {
   const socketId = socket.id;
 
   // Ensure user is not already in queue or active match
@@ -133,14 +133,16 @@ function findMatch(socket, mode, tags = []) {
       peerId,
       roomId,
       isInitiator: true,
-      sharedTags: tags.filter(t => matchedPeer.tags.includes(t))
+      sharedTags: tags.filter(t => matchedPeer.tags.includes(t)),
+      peerDetails: matchedPeer.details
     });
 
     peerSocket.emit('match-found', {
       peerId: socketId,
       roomId,
       isInitiator: false,
-      sharedTags: tags.filter(t => matchedPeer.tags.includes(t))
+      sharedTags: tags.filter(t => matchedPeer.tags.includes(t)),
+      peerDetails: userDetails
     });
 
     console.log(`Matched Room: ${roomId} | Mode: ${mode}`);
@@ -151,7 +153,8 @@ function findMatch(socket, mode, tags = []) {
       socketId,
       socket,
       tags,
-      mode
+      mode,
+      details: userDetails
     });
     console.log(`Socket ${socketId} added to ${mode} queue. Queue size: ${queue.length}`);
     socket.emit('waiting');
@@ -170,9 +173,9 @@ io.on('connection', (socket) => {
   });
 
   // Client requests a match
-  socket.on('find-match', ({ mode, tags }) => {
+  socket.on('find-match', ({ mode, tags, gender, ageGroup, country, countryFlag }) => {
     if (mode !== 'text' && mode !== 'video') return;
-    findMatch(socket, mode, tags || []);
+    findMatch(socket, mode, tags || [], { gender, ageGroup, country, countryFlag });
   });
 
   // WebRTC signaling relay

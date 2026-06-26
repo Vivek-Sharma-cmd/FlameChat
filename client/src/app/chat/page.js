@@ -20,10 +20,89 @@ const ICE_SERVERS = {
 // Size of chunks for file transfer (16KB is safe for WebRTC Data Channels)
 const CHUNK_SIZE = 16384; 
 
+function getLocalCountry() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return { name: 'United States', code: 'US', flag: '🇺🇸' };
+    
+    const tzMap = {
+      'Asia/Jakarta': { name: 'Indonesia', code: 'ID', flag: '🇮🇩' },
+      'Asia/Surabaya': { name: 'Indonesia', code: 'ID', flag: '🇮🇩' },
+      'Asia/Makassar': { name: 'Indonesia', code: 'ID', flag: '🇮🇩' },
+      'Asia/Jayapura': { name: 'Indonesia', code: 'ID', flag: '🇮🇩' },
+      'Asia/Kolkata': { name: 'India', code: 'IN', flag: '🇮🇳' },
+      'Asia/Calcutta': { name: 'India', code: 'IN', flag: '🇮🇳' },
+      'Asia/Karachi': { name: 'Pakistan', code: 'PK', flag: '🇵🇰' },
+      'Asia/Dhaka': { name: 'Bangladesh', code: 'BD', flag: '🇧🇩' },
+      'Asia/Manila': { name: 'Philippines', code: 'PH', flag: '🇵🇭' },
+      'Asia/Singapore': { name: 'Singapore', code: 'SG', flag: '🇸🇬' },
+      'Asia/Kuala_Lumpur': { name: 'Malaysia', code: 'MY', flag: '🇲🇾' },
+      'Asia/Bangkok': { name: 'Thailand', code: 'TH', flag: '🇹🇭' },
+      'Asia/Saigon': { name: 'Vietnam', code: 'VN', flag: '🇻🇳' },
+      'Asia/Ho_Chi_Minh': { name: 'Vietnam', code: 'VN', flag: '🇻🇳' },
+      'Asia/Seoul': { name: 'South Korea', code: 'KR', flag: '🇰🇷' },
+      'Asia/Tokyo': { name: 'Japan', code: 'JP', flag: '🇯🇵' },
+      'Asia/Shanghai': { name: 'China', code: 'CN', flag: '🇨🇳' },
+      'Asia/Hong_Kong': { name: 'Hong Kong', code: 'HK', flag: '🇭🇰' },
+      'Asia/Taipei': { name: 'Taiwan', code: 'TW', flag: '🇹🇼' },
+      'Asia/Dubai': { name: 'United Arab Emirates', code: 'AE', flag: '🇦🇪' },
+      'Asia/Riyadh': { name: 'Saudi Arabia', code: 'SA', flag: '🇸🇦' },
+      
+      'America/New_York': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Chicago': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Denver': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Los_Angeles': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Phoenix': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Anchorage': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Honolulu': { name: 'United States', code: 'US', flag: '🇺🇸' },
+      'America/Toronto': { name: 'Canada', code: 'CA', flag: '🇨🇦' },
+      'America/Vancouver': { name: 'Canada', code: 'CA', flag: '🇨🇦' },
+      'America/Mexico_City': { name: 'Mexico', code: 'MX', flag: '🇲🇽' },
+      'America/Sao_Paulo': { name: 'Brazil', code: 'BR', flag: '🇧🇷' },
+      'America/Argentina/Buenos_Aires': { name: 'Argentina', code: 'AR', flag: '🇦🇷' },
+      'America/Bogota': { name: 'Colombia', code: 'CO', flag: '🇨🇴' },
+      
+      'Europe/London': { name: 'United Kingdom', code: 'GB', flag: '🇬🇧' },
+      'Europe/Paris': { name: 'France', code: 'FR', flag: '🇫🇷' },
+      'Europe/Berlin': { name: 'Germany', code: 'DE', flag: '🇩🇪' },
+      'Europe/Rome': { name: 'Italy', code: 'IT', flag: '🇮🇹' },
+      'Europe/Madrid': { name: 'Spain', code: 'ES', flag: '🇪🇸' },
+      'Europe/Moscow': { name: 'Russia', code: 'RU', flag: '🇷🇺' },
+      'Europe/Istanbul': { name: 'Turkey', code: 'TR', flag: '🇹🇷' },
+      'Europe/Kiev': { name: 'Ukraine', code: 'UA', flag: '🇺🇦' },
+      'Europe/Amsterdam': { name: 'Netherlands', code: 'NL', flag: '🇳🇱' },
+      
+      'Australia/Sydney': { name: 'Australia', code: 'AU', flag: '🇦🇺' },
+      'Australia/Melbourne': { name: 'Australia', code: 'AU', flag: '🇦🇺' },
+      'Australia/Brisbane': { name: 'Australia', code: 'AU', flag: '🇦🇺' },
+      'Australia/Perth': { name: 'Australia', code: 'AU', flag: '🇦🇺' },
+      
+      'Africa/Cairo': { name: 'Egypt', code: 'EG', flag: '🇪🇬' },
+      'Africa/Johannesburg': { name: 'South Africa', code: 'ZA', flag: '🇿🇦' },
+      'Africa/Lagos': { name: 'Nigeria', code: 'NG', flag: '🇳🇬' },
+      'Africa/Nairobi': { name: 'Kenya', code: 'KE', flag: '🇰🇪' }
+    };
+    
+    if (tzMap[tz]) return tzMap[tz];
+    
+    const parts = tz.split('/');
+    if (parts.length > 1) {
+      const city = parts[1].replace(/_/g, ' ');
+      return { name: city, code: 'UN', flag: '🌐' };
+    }
+    
+    return { name: 'United States', code: 'US', flag: '🇺🇸' };
+  } catch (e) {
+    return { name: 'United States', code: 'US', flag: '🇺🇸' };
+  }
+}
+
 function ChatContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const mode = searchParams.get('mode') || 'text';
+  const gender = searchParams.get('gender') || 'male';
+  const ageGroup = searchParams.get('ageGroup') || '18-23';
   const tagsParam = searchParams.get('tags') || '';
   const tags = tagsParam ? tagsParam.split(',') : [];
 
@@ -35,6 +114,7 @@ function ChatContent() {
   const [sharedTags, setSharedTags] = useState([]);
   const [progressInfo, setProgressInfo] = useState(null); // { name, type, progress }
   const [mobileTab, setMobileTab] = useState('video'); // 'video' | 'chat'
+  const [peerDetails, setPeerDetails] = useState(null); // { gender, ageGroup, country, countryFlag }
 
 
   // Refs for WebRTC & Socket
@@ -107,6 +187,7 @@ function ChatContent() {
   const initChat = async () => {
     cleanUpEverything();
     setStatus('searching');
+    setPeerDetails(null);
     setMessages([{ id: 'sys-start', sender: 'system', text: 'Looking for a stranger...' }]);
 
     // 1. Get media devices if in video mode
@@ -148,15 +229,24 @@ function ChatContent() {
 
     socket.on('connect', () => {
       console.log('Connected to signaling server');
-      socket.emit('find-match', { mode, tags });
+      const localCountry = getLocalCountry();
+      socket.emit('find-match', { 
+        mode, 
+        tags, 
+        gender, 
+        ageGroup, 
+        country: localCountry.name, 
+        countryFlag: localCountry.flag 
+      });
     });
 
     socket.on('waiting', () => {
       setStatus('searching');
     });
 
-    socket.on('match-found', async ({ peerId, roomId, isInitiator, sharedTags: matchedTags }) => {
+    socket.on('match-found', async ({ peerId, roomId, isInitiator, sharedTags: matchedTags, peerDetails: matchedPeerDetails }) => {
       setSharedTags(matchedTags || []);
+      setPeerDetails(matchedPeerDetails || null);
       setMessages(prev => [
         ...prev, 
         { id: `sys-match-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, sender: 'system', text: 'Stranger connected! Say hello.' }
@@ -360,6 +450,7 @@ function ChatContent() {
   // Handle peer disconnection clean up
   const handlePeerDisconnect = () => {
     setStatus('disconnected');
+    setPeerDetails(null);
     setMessages(prev => [
       ...prev, 
       { id: `sys-left-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, sender: 'system', text: 'Stranger has disconnected.' }
@@ -591,21 +682,84 @@ function ChatContent() {
       <div className="chat-container text-mode-layout">
         <div className="text-chat-inner">
           {/* Header */}
-          <div className="sidebar-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button onClick={handleBackToLanding} className="control-btn" style={{ width: '35px', height: '35px', marginRight: '8px' }} title="Leave chat">
-                <ArrowLeft size={16} />
-              </button>
-              <div className={`online-dot ${status === 'connected' ? '' : 'offline'}`} style={{ backgroundColor: status === 'connected' ? 'var(--color-accent)' : 'var(--color-danger)', boxShadow: status === 'connected' ? '0 0 8px var(--color-accent)' : 'none' }}></div>
-              <h3 style={{ fontSize: '1.1rem' }}>FlameChat</h3>
+          {status === 'connected' && peerDetails ? (
+            <div className="stranger-details-card">
+              <div className="stranger-main-row">
+                <div className="stranger-profile-col">
+                  <div className={`stranger-gender-avatar ${peerDetails.gender === 'female' ? 'female' : 'male'}`}>
+                    {peerDetails.gender === 'female' ? '♀' : '♂'}
+                  </div>
+                  <div className="stranger-status-info">
+                    <h4 className="stranger-name-text">Stranger</h4>
+                    <div className="stranger-status-row">
+                      <span className="status-dot-green"></span>
+                      <span className="status-text-green">Connected</span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <button 
+                    onClick={() => {
+                      router.push(`/chat?mode=video&gender=${gender}&ageGroup=${ageGroup}`);
+                      setTimeout(() => window.location.reload(), 100);
+                    }} 
+                    className="stranger-action-video-btn" 
+                    title="Start video call"
+                  >
+                    <Video size={18} />
+                  </button>
+                  <button onClick={handleNext} className="skip-btn" style={{ padding: '0.5rem 0.9rem', borderRadius: '15px' }}>
+                    <RefreshCw size={14} />
+                    <span>Next</span>
+                  </button>
+                  <button onClick={handleBackToLanding} className="control-btn" style={{ width: '38px', height: '38px', borderRadius: '50%' }} title="Leave chat">
+                    <ArrowLeft size={16} />
+                  </button>
+                </div>
+              </div>
+              <hr className="stranger-card-divider" />
+              <div className="stranger-meta-row">
+                <div className="stranger-meta-item">
+                  <span className="stranger-flag-emoji">{peerDetails.countryFlag || '🌐'}</span>
+                  <span>{peerDetails.country || 'Unknown'}</span>
+                </div>
+                <div className="stranger-meta-item">
+                  <svg className="calendar-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: '13px', height: '13px' }}>
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                  <span>{peerDetails.ageGroup || '18-23'}</span>
+                </div>
+                {sharedTags.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginLeft: 'auto' }}>
+                    {sharedTags.map((t, i) => (
+                      <span key={i} className="tag-pill" style={{ background: 'rgba(16, 185, 129, 0.15)', borderColor: 'rgba(16, 185, 129, 0.25)', color: '#a7f3d0', fontSize: '0.72rem', padding: '2px 8px' }}>
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            {status === 'connected' && (
-              <button onClick={handleNext} className="skip-btn" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
-                <RefreshCw size={14} />
-                <span>Next</span>
-              </button>
-            )}
-          </div>
+          ) : (
+            <div className="sidebar-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button onClick={handleBackToLanding} className="control-btn" style={{ width: '35px', height: '35px', marginRight: '8px' }} title="Leave chat">
+                  <ArrowLeft size={16} />
+                </button>
+                <div className={`online-dot ${status === 'connected' ? '' : 'offline'}`} style={{ backgroundColor: status === 'connected' ? 'var(--color-accent)' : 'var(--color-danger)', boxShadow: status === 'connected' ? '0 0 8px var(--color-accent)' : 'none' }}></div>
+                <h3 style={{ fontSize: '1.1rem' }}>FlameChat</h3>
+              </div>
+              {status === 'connected' && (
+                <button onClick={handleNext} className="skip-btn" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
+                  <RefreshCw size={14} />
+                  <span>Next</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Body */}
           {status === 'searching' && (
@@ -901,18 +1055,57 @@ function ChatContent() {
 
       {/* Right Area: Sidebar Message Box */}
       <aside className="right-sidebar">
-        <div className="sidebar-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div className={`online-dot ${status === 'connected' ? '' : 'offline'}`} style={{ backgroundColor: status === 'connected' ? 'var(--color-accent)' : 'var(--color-danger)', boxShadow: status === 'connected' ? '0 0 8px var(--color-accent)' : 'none' }}></div>
-            <h3 style={{ fontSize: '1.1rem' }}>Chat Panel</h3>
+        {status === 'connected' && peerDetails ? (
+          <div className="stranger-details-card" style={{ borderRadius: '0px', borderTop: '0', borderLeft: '0', borderRight: '0', marginBottom: '0' }}>
+            <div className="stranger-main-row">
+              <div className="stranger-profile-col">
+                <div className={`stranger-gender-avatar ${peerDetails.gender === 'female' ? 'female' : 'male'}`}>
+                  {peerDetails.gender === 'female' ? '♀' : '♂'}
+                </div>
+                <div className="stranger-status-info">
+                  <h4 className="stranger-name-text">Stranger</h4>
+                  <div className="stranger-status-row">
+                    <span className="status-dot-green"></span>
+                    <span className="status-text-green">Connected</span>
+                  </div>
+                </div>
+              </div>
+              <button onClick={handleNext} className="skip-btn" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
+                <RefreshCw size={14} />
+                <span>Next</span>
+              </button>
+            </div>
+            <hr className="stranger-card-divider" />
+            <div className="stranger-meta-row">
+              <div className="stranger-meta-item">
+                <span className="stranger-flag-emoji">{peerDetails.countryFlag || '🌐'}</span>
+                <span>{peerDetails.country || 'Unknown'}</span>
+              </div>
+              <div className="stranger-meta-item">
+                <svg className="calendar-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: '13px', height: '13px' }}>
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span>{peerDetails.ageGroup || '18-23'}</span>
+              </div>
+            </div>
           </div>
-          {status === 'connected' && mode === 'text' && (
-            <button onClick={handleNext} className="skip-btn" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
-              <RefreshCw size={14} />
-              <span>Next</span>
-            </button>
-          )}
-        </div>
+        ) : (
+          <div className="sidebar-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div className={`online-dot ${status === 'connected' ? '' : 'offline'}`} style={{ backgroundColor: status === 'connected' ? 'var(--color-accent)' : 'var(--color-danger)', boxShadow: status === 'connected' ? '0 0 8px var(--color-accent)' : 'none' }}></div>
+              <h3 style={{ fontSize: '1.1rem' }}>Chat Panel</h3>
+            </div>
+            {status === 'connected' && mode === 'text' && (
+              <button onClick={handleNext} className="skip-btn" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
+                <RefreshCw size={14} />
+                <span>Next</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Message Feed */}
         <div className="messages-list">
