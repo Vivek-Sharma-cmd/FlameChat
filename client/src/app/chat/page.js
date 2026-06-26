@@ -100,12 +100,14 @@ function getLocalCountry() {
 function ChatContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const mode = searchParams.get('mode') || 'text';
+  const modeParam = searchParams.get('mode') || 'text';
   const gender = searchParams.get('gender') || 'male';
   const ageGroup = searchParams.get('ageGroup') || '18-23';
   const tagsParam = searchParams.get('tags') || '';
   const tags = tagsParam ? tagsParam.split(',') : [];
 
+  const [currentMode, setCurrentMode] = useState(modeParam); // 'text' | 'video'
+  const [videoUpgradeState, setVideoUpgradeState] = useState('idle'); // 'idle' | 'sending' | 'incoming'
   const [status, setStatus] = useState('searching'); // 'searching', 'connected', 'disconnected', 'error'
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
@@ -143,8 +145,10 @@ function ChatContent() {
 
   // Connect and start matchmaking on page load
   useEffect(() => {
+    document.body.classList.add('chat-page-active');
     initChat();
     return () => {
+      document.body.classList.remove('chat-page-active');
       cleanUpEverything();
     };
   }, []);
@@ -191,20 +195,28 @@ function ChatContent() {
     setMessages([{ id: 'sys-start', sender: 'system', text: 'Looking for a stranger...' }]);
 
     // 1. Get media devices if in video mode
-    if (mode === 'video') {
+    if (currentMode === 'video') {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480, facingMode: 'user' },
-          audio: true
-        });
-        localStreamRef.current = stream;
-        
-        // Match existing controls state
-        stream.getVideoTracks().forEach(t => t.enabled = videoEnabled);
-        stream.getAudioTracks().forEach(t => t.enabled = audioEnabled);
-        
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
+        if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 640, height: 480, facingMode: 'user' },
+            audio: true
+          });
+          localStreamRef.current = stream;
+          
+          // Match existing controls state
+          stream.getVideoTracks().forEach(t => t.enabled = videoEnabled);
+          stream.getAudioTracks().forEach(t => t.enabled = audioEnabled);
+          
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = stream;
+          }
+        } else {
+          console.warn('Camera/mic access is disabled in unsecure contexts.');
+          setMessages(prev => [
+            ...prev, 
+            { id: 'sys-media-err', sender: 'system', text: 'Camera/mic access is disabled in unsecure contexts (requires HTTPS/localhost). Using text-only.' }
+          ]);
         }
       } catch (err) {
         console.error('Error getting media devices:', err);
@@ -231,7 +243,7 @@ function ChatContent() {
       console.log('Connected to signaling server');
       const localCountry = getLocalCountry();
       socket.emit('find-match', { 
-        mode, 
+        mode: currentMode, 
         tags, 
         gender, 
         ageGroup, 
@@ -365,6 +377,19 @@ function ChatContent() {
               ...prev, 
               { id: msg.id, sender: 'stranger', text: msg.text, timestamp: msg.timestamp }
             ]);
+          } else if (msg.type === 'video-upgrade-request') {
+            setVideoUpgradeState('incoming');
+          } else if (msg.type === 'video-upgrade-accept') {
+            setVideoUpgradeState('idle');
+            upgradeToVideoCall(true); // Initiator upgrades (starts offering tracks)
+          } else if (msg.type === 'video-upgrade-decline') {
+            setVideoUpgradeState('idle');
+            setMessages(prev => [
+              ...prev,
+              { id: `sys-upgrade-dec-${Date.now()}`, sender: 'system', text: 'Stranger declined the video call request.' }
+            ]);
+          } else if (msg.type === 'video-upgrade-cancel') {
+            setVideoUpgradeState('idle');
           } else if (msg.type === 'file-url') {
             setMessages(prev => [
               ...prev,
@@ -460,6 +485,91 @@ function ChatContent() {
       pcRef.current = null;
     }
     setRemoteStream(null);
+  };
+
+  // P2P Call signaling helpers
+  const sendVideoUpgradeRequest = () => {
+    const dc = dataChannelRef.current;
+    if (dc && dc.readyState === 'open') {
+      dc.send(JSON.stringify({ type: 'video-upgrade-request' }));
+      setVideoUpgradeState('sending');
+    }
+  };
+
+  const acceptVideoUpgradeRequest = () => {
+    const dc = dataChannelRef.current;
+    if (dc && dc.readyState === 'open') {
+      dc.send(JSON.stringify({ type: 'video-upgrade-accept' }));
+      setVideoUpgradeState('idle');
+      upgradeToVideoCall(false); // Receiver upgrades
+    }
+  };
+
+  const declineVideoUpgradeRequest = () => {
+    const dc = dataChannelRef.current;
+    if (dc && dc.readyState === 'open') {
+      dc.send(JSON.stringify({ type: 'video-upgrade-decline' }));
+      setVideoUpgradeState('idle');
+    }
+  };
+
+  const cancelVideoUpgradeRequest = () => {
+    const dc = dataChannelRef.current;
+    if (dc && dc.readyState === 'open') {
+      dc.send(JSON.stringify({ type: 'video-upgrade-cancel' }));
+      setVideoUpgradeState('idle');
+    }
+  };
+
+  const upgradeToVideoCall = async (isInitiator) => {
+    // 1. Switch layout mode to video
+    setCurrentMode('video');
+
+    // 2. Access camera and mic
+    let stream = null;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480, facingMode: 'user' },
+          audio: true
+        });
+        localStreamRef.current = stream;
+        
+        // Match existing controls state
+        stream.getVideoTracks().forEach(t => t.enabled = videoEnabled);
+        stream.getAudioTracks().forEach(t => t.enabled = audioEnabled);
+        
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+      } else {
+        alert('Camera/mic access is disabled in unsecure contexts (requires HTTPS/localhost).');
+      }
+    } catch (err) {
+      console.error('Error getting media devices on upgrade:', err);
+      alert('Failed to access camera/microphone.');
+    }
+
+    // 3. Add tracks to active RTCPeerConnection
+    const pc = pcRef.current;
+    if (pc && stream) {
+      stream.getTracks().forEach(track => {
+        pc.addTrack(track, stream);
+      });
+      
+      // 4. Initiator triggers renegotiation
+      if (isInitiator) {
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          if (socketRef.current) {
+            socketRef.current.emit('signal', { sdp: pc.localDescription });
+          }
+        } catch (e) {
+          console.error('Error creating offer for video upgrade:', e);
+        }
+      }
+    }
   };
 
   // Find a new stranger (Skip / Next)
@@ -677,7 +787,7 @@ function ChatContent() {
   };
 
   // Centered Full-Width Layout for Text Mode
-  if (mode === 'text') {
+  if (currentMode === 'text') {
     return (
       <div className="chat-container text-mode-layout">
         <div className="text-chat-inner">
@@ -699,12 +809,9 @@ function ChatContent() {
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <button 
-                    onClick={() => {
-                      router.push(`/chat?mode=video&gender=${gender}&ageGroup=${ageGroup}`);
-                      setTimeout(() => window.location.reload(), 100);
-                    }} 
+                    onClick={sendVideoUpgradeRequest} 
                     className="stranger-action-video-btn" 
-                    title="Start video call"
+                    title="Invite to video call"
                   >
                     <Video size={18} />
                   </button>
@@ -854,8 +961,20 @@ function ChatContent() {
               )}
 
               {/* Input Area */}
-              <div className="chat-input-area">
+              <div className="chat-input-area" style={{ padding: '0.75rem 1.25rem' }}>
                 <div className="input-row">
+                  <label 
+                    className="control-btn" 
+                    style={{ width: '42px', height: '42px', borderRadius: '12px', cursor: 'pointer', flexShrink: 0 }}
+                    title="Share file/image anonymously"
+                  >
+                    <input 
+                      type="file" 
+                      style={{ display: 'none' }} 
+                      onChange={handleSendFile} 
+                    />
+                    <Paperclip size={18} />
+                  </label>
                   <input
                     type="text"
                     className="message-input"
@@ -868,29 +987,10 @@ function ChatContent() {
                     className="control-btn" 
                     onClick={handleSendMessage} 
                     disabled={!inputText.trim()}
-                    style={{ borderRadius: '12px', width: '42px', height: '42px', backgroundColor: inputText.trim() ? 'var(--color-primary)' : 'rgba(255,255,255,0.03)' }}
+                    style={{ borderRadius: '12px', width: '42px', height: '42px', flexShrink: 0, backgroundColor: inputText.trim() ? 'var(--color-primary)' : 'rgba(255,255,255,0.03)' }}
                   >
                     <Send size={18} />
                   </button>
-                </div>
-                
-                <div className="action-row">
-                  <label 
-                    className="control-btn" 
-                    style={{ width: '40px', height: '40px', borderRadius: '10px', cursor: 'pointer' }}
-                    title="Share file/image anonymously"
-                  >
-                    <input 
-                      type="file" 
-                      style={{ display: 'none' }} 
-                      onChange={handleSendFile} 
-                    />
-                    <Paperclip size={18} />
-                  </label>
-                  
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Powered by P2P WebRTC
-                  </span>
                 </div>
               </div>
             </>
@@ -1164,8 +1264,21 @@ function ChatContent() {
         )}
 
         {/* Input Controls */}
-        <div className="chat-input-area">
+        <div className="chat-input-area" style={{ padding: '0.75rem 1.25rem' }}>
           <div className="input-row">
+            <label 
+              className={`control-btn ${status !== 'connected' ? 'disabled' : ''}`} 
+              style={{ width: '42px', height: '42px', borderRadius: '12px', cursor: status === 'connected' ? 'pointer' : 'default', opacity: status === 'connected' ? 1 : 0.4, flexShrink: 0 }}
+              title="Share file/image anonymously"
+            >
+              <input 
+                type="file" 
+                style={{ display: 'none' }} 
+                disabled={status !== 'connected'} 
+                onChange={handleSendFile} 
+              />
+              <Paperclip size={18} />
+            </label>
             <input
               type="text"
               className="message-input"
@@ -1179,34 +1292,53 @@ function ChatContent() {
               className="control-btn" 
               onClick={handleSendMessage} 
               disabled={status !== 'connected' || !inputText.trim()}
-              style={{ borderRadius: '12px', width: '42px', height: '42px', backgroundColor: inputText.trim() ? 'var(--color-primary)' : 'rgba(255,255,255,0.03)' }}
+              style={{ borderRadius: '12px', width: '42px', height: '42px', flexShrink: 0, backgroundColor: inputText.trim() ? 'var(--color-primary)' : 'rgba(255,255,255,0.03)' }}
             >
               <Send size={18} />
             </button>
           </div>
-          
-          <div className="action-row">
-            <label 
-              className={`control-btn ${status !== 'connected' ? 'disabled' : ''}`} 
-              style={{ width: '40px', height: '40px', borderRadius: '10px', cursor: status === 'connected' ? 'pointer' : 'default', opacity: status === 'connected' ? 1 : 0.4 }}
-              title="Share file/image anonymously"
-            >
-              <input 
-                type="file" 
-                style={{ display: 'none' }} 
-                disabled={status !== 'connected'} 
-                onChange={handleSendFile} 
-              />
-              <Paperclip size={18} />
-            </label>
-            
-            {/* Show stats or small notice */}
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              Powered by P2P WebRTC
-            </span>
-          </div>
         </div>
       </aside>
+      {videoUpgradeState === 'incoming' && (
+        <div className="call-overlay-modal" onClick={declineVideoUpgradeRequest}>
+          <div className="call-card-container" onClick={(e) => e.stopPropagation()}>
+            <div className="call-avatar-pulse-wrapper">
+              <div className="call-avatar-pulse" style={{ fontSize: '2.2rem', fontWeight: 'bold' }}>
+                {peerDetails?.gender === 'female' ? '♀' : '♂'}
+              </div>
+              <div className="call-pulse-ring"></div>
+            </div>
+            <h3 className="call-title">Incoming Video Call</h3>
+            <p className="call-subtitle">Stranger is inviting you to switch to video chat...</p>
+            <div className="call-action-row">
+              <button className="call-btn-accept" onClick={acceptVideoUpgradeRequest}>
+                Accept
+              </button>
+              <button className="call-btn-decline" onClick={declineVideoUpgradeRequest}>
+                Decline
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {videoUpgradeState === 'sending' && (
+        <div className="call-overlay-modal" onClick={cancelVideoUpgradeRequest}>
+          <div className="call-card-container" onClick={(e) => e.stopPropagation()}>
+            <div className="call-avatar-pulse-wrapper">
+              <div className="call-avatar-pulse" style={{ fontSize: '2.2rem', fontWeight: 'bold' }}>
+                {peerDetails?.gender === 'female' ? '♀' : '♂'}
+              </div>
+              <div className="call-pulse-ring"></div>
+            </div>
+            <h3 className="call-title">Calling Stranger...</h3>
+            <p className="call-subtitle">Waiting for stranger to accept video invitation...</p>
+            <button className="call-btn-cancel" onClick={cancelVideoUpgradeRequest}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
