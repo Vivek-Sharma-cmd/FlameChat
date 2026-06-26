@@ -34,6 +34,8 @@ function ChatContent() {
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [sharedTags, setSharedTags] = useState([]);
   const [progressInfo, setProgressInfo] = useState(null); // { name, type, progress }
+  const [mobileTab, setMobileTab] = useState('video'); // 'video' | 'chat'
+
 
   // Refs for WebRTC & Socket
   const socketRef = useRef(null);
@@ -583,8 +585,190 @@ function ChatContent() {
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
   };
 
+  // Centered Full-Width Layout for Text Mode
+  if (mode === 'text') {
+    return (
+      <div className="chat-container text-mode-layout">
+        <div className="text-chat-inner">
+          {/* Header */}
+          <div className="sidebar-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button onClick={handleBackToLanding} className="control-btn" style={{ width: '35px', height: '35px', marginRight: '8px' }} title="Leave chat">
+                <ArrowLeft size={16} />
+              </button>
+              <div className={`online-dot ${status === 'connected' ? '' : 'offline'}`} style={{ backgroundColor: status === 'connected' ? 'var(--color-accent)' : 'var(--color-danger)', boxShadow: status === 'connected' ? '0 0 8px var(--color-accent)' : 'none' }}></div>
+              <h3 style={{ fontSize: '1.1rem' }}>FlameChat</h3>
+            </div>
+            {status === 'connected' && (
+              <button onClick={handleNext} className="skip-btn" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
+                <RefreshCw size={14} />
+                <span>Next</span>
+              </button>
+            )}
+          </div>
+
+          {/* Body */}
+          {status === 'searching' && (
+            <div className="status-overlay" style={{ flex: 1 }}>
+              <div className="radar-loader">
+                <span className="radar-ring"></span>
+                <span className="radar-ring"></span>
+                <span className="radar-ring"></span>
+                <div className="radar-avatar">
+                  <MessageSquare size={24} color="white" />
+                </div>
+              </div>
+              <div>
+                <h2 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Finding a partner...</h2>
+                {tags.length > 0 ? (
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                    Matching tags: {tags.map(t => `#${t}`).join(', ')}
+                  </p>
+                ) : (
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Looking for a random stranger globally</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {status === 'disconnected' && (
+            <div className="status-overlay" style={{ flex: 1 }}>
+              <div style={{ background: 'rgba(239, 68, 68, 0.1)', padding: '1rem', borderRadius: '50%', marginBottom: '1rem' }}>
+                <AlertCircle size={40} color="var(--color-danger)" />
+              </div>
+              <h2>Stranger Disconnected</h2>
+              <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Want to chat with someone else?</p>
+              <button className="gradient-btn" onClick={handleNext} style={{ padding: '0.85rem 2rem', borderRadius: '30px' }}>
+                Find Next Stranger
+              </button>
+            </div>
+          )}
+
+          {status === 'connected' && (
+            <>
+              {/* Message Feed */}
+              <div className="messages-list">
+                {messages.map((msg, index) => (
+                  <div key={msg.id || index} className={`chat-bubble ${msg.sender}`}>
+                    {msg.text && <p>{msg.text}</p>}
+                    
+                    {msg.file && (
+                      <div className="media-preview-container">
+                        {msg.file.type.startsWith('image/') ? (
+                          <img src={msg.file.dataUrl} alt={msg.file.name} />
+                        ) : (
+                          <div className="file-attachment">
+                            <Paperclip size={18} />
+                            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <span style={{ fontSize: '0.85rem', fontWeight: 500, display: 'block' }}>{msg.file.name}</span>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{formatBytes(msg.file.size)}</span>
+                            </div>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
+                          <a 
+                            href={msg.file.dataUrl} 
+                            download={msg.file.name} 
+                            style={{ color: 'var(--color-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', textDecoration: 'none' }}
+                          >
+                            <Download size={14} />
+                            <span>Download</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {msg.sender !== 'system' && (
+                      <div className="bubble-meta">{msg.timestamp}</div>
+                    )}
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Progress Indicator */}
+              {progressInfo && (
+                <div style={{ padding: '0.5rem 1.25rem', background: 'rgba(0,0,0,0.3)', borderTop: '1px solid var(--border-glass)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '4px' }}>
+                    <span>{progressInfo.type === 'uploading' ? 'Uploading' : progressInfo.type === 'sending' ? 'Sending' : 'Receiving'}: {progressInfo.name}</span>
+                    <span>{progressInfo.progress}%</span>
+                  </div>
+                  <div className="transfer-progress-bar">
+                    <div className="transfer-progress-fill" style={{ width: `${progressInfo.progress}%` }}></div>
+                  </div>
+                </div>
+              )}
+
+              {/* Input Area */}
+              <div className="chat-input-area">
+                <div className="input-row">
+                  <input
+                    type="text"
+                    className="message-input"
+                    placeholder="Type a message..."
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                  />
+                  <button 
+                    className="control-btn" 
+                    onClick={handleSendMessage} 
+                    disabled={!inputText.trim()}
+                    style={{ borderRadius: '12px', width: '42px', height: '42px', backgroundColor: inputText.trim() ? 'var(--color-primary)' : 'rgba(255,255,255,0.03)' }}
+                  >
+                    <Send size={18} />
+                  </button>
+                </div>
+                
+                <div className="action-row">
+                  <label 
+                    className="control-btn" 
+                    style={{ width: '40px', height: '40px', borderRadius: '10px', cursor: 'pointer' }}
+                    title="Share file/image anonymously"
+                  >
+                    <input 
+                      type="file" 
+                      style={{ display: 'none' }} 
+                      onChange={handleSendFile} 
+                    />
+                    <Paperclip size={18} />
+                  </label>
+                  
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    Powered by P2P WebRTC
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Split-Viewport Layout for Video Mode
   return (
-    <div className="chat-container">
+    <div className={`chat-container ${mobileTab === 'video' ? 'mobile-show-video' : 'mobile-show-chat'}`}>
+      {/* Mobile Tab Toggle (visible only on mobile) */}
+      {status === 'connected' && (
+        <div className="mobile-tab-toggle" style={{ zIndex: 40, position: 'absolute', top: 0, left: 0, right: 0 }}>
+          <button 
+            className={`tab-btn ${mobileTab === 'video' ? 'active' : ''}`}
+            onClick={() => setMobileTab('video')}
+          >
+            Video
+          </button>
+          <button 
+            className={`tab-btn ${mobileTab === 'chat' ? 'active' : ''}`}
+            onClick={() => setMobileTab('chat')}
+          >
+            Chat
+            {messages.filter(m => m.sender === 'stranger').length > 0 && (
+              <span className="notification-dot"></span>
+            )}
+          </button>
+        </div>
+      )}
       {/* Left Area: Video Viewports OR Searching screen */}
       <main className="left-viewport">
         {/* Floating Header */}

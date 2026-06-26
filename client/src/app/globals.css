@@ -715,3 +715,141 @@ h1, h2, h3, h4 {
     transform: translateY(0) scale(1);
   }
 }
+
+/* ==========================================================================
+   Responsive Layout Additions (Text-chat Centering & Mobile Video Tab Toggle)
+   ========================================================================== */
+
+/* Text Mode Layout (Centered for Desktop, Wide & Sleek) */
+.chat-container.text-mode-layout {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg-main);
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .chat-container.text-mode-layout {
+    padding: 0;
+  }
+}
+
+.text-chat-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 800px;
+  height: 100%;
+  background: rgba(15, 18, 28, 0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+}
+
+@media (max-width: 640px) {
+  .text-chat-inner {
+    border-radius: 0;
+    border: none;
+    height: 100vh;
+  }
+}
+
+/* Mobile Tab Toggle for Video Mode */
+.mobile-tab-toggle {
+  display: none; /* Hidden on desktop */
+}
+
+@media (max-width: 1024px) {
+  .mobile-tab-toggle {
+    display: flex;
+    width: 100%;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-glass);
+    height: 50px;
+  }
+  
+  .tab-btn {
+    flex: 1;
+    padding: 12px;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-family: var(--font-heading);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    position: relative;
+    transition: var(--transition-smooth);
+    outline: none;
+  }
+  
+  .tab-btn.active {
+    color: white;
+    border-bottom: 2px solid var(--color-primary);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  
+  .notification-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--color-secondary);
+    border-radius: 50%;
+    margin-left: 6px;
+    box-shadow: 0 0 6px var(--color-secondary);
+    vertical-align: middle;
+  }
+}
+
+/* Responsive Show/Hide for Video Layout on Tablet/Mobiles */
+@media (max-width: 1024px) {
+  .chat-container {
+    grid-template-columns: 1fr !important; /* Forces single column */
+    grid-template-rows: 1fr !important;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+  }
+  
+  /* Make room for the top tab toggle */
+  .chat-container.mobile-show-video .left-viewport,
+  .chat-container.mobile-show-chat .right-sidebar {
+    padding-top: 50px !important;
+  }
+  
+  /* Show / Hide Viewports */
+  .chat-container.mobile-show-video .left-viewport {
+    display: flex !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  
+  .chat-container.mobile-show-video .right-sidebar {
+    display: none !important;
+  }
+  
+  .chat-container.mobile-show-chat .left-viewport {
+    display: none !important;
+  }
+  
+  .chat-container.mobile-show-chat .right-sidebar {
+    display: flex !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  
+  /* Adjust video grid height on mobile */
+  .video-grid {
+    height: 100%;
+    padding-bottom: 60px; /* Room for control buttons at the bottom */
+  }
+}
+
